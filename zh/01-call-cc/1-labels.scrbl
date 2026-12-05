@@ -74,19 +74,19 @@ C 的@tech{标签}钉死在代码里。要是能把它拔下来，拿在手里�
   @item{类型为 @math{p → ⊥} 的@tech{延续}：接受类型为 @math{p} 的值且永不返回的函数（它跳回捕获点）。}
   @item{类型为 @math{p} 的值，在@tech{延续}被调用时收到。}]
 用的人得分得清拿到的是哪一种。我们给每种可能打上一个@defterm[#:en "tag"]{标记}：值配上 @racket[0]，@tech{延续}配上 @racket[1]，用 @racket[cons] 配成一对。这样合起来的类型，叫@defterm[#:en "tagged union"]{带标记的联合}，写作
-@defsym["p ∐ q" "带标记的联合：每支配上标记再并起来"]@racket[∐]：
+@defsym["p ⊎ q" "带标记的联合：每支配上标记再并起来"]@racket[⊎]：
 
 @examples[#:eval ev #:no-result
-(define-type (∐ p0 p1 ...) (∪ (Pair p0 0) (Pair p1 1) ...))]
+(define-type (⊎ p0 p1 ...) (∪ (Pair p0 0) (Pair p1 1) ...))]
 
-@margin-note{这一行是记法，意思照正文读：省略号表示后面还有几支，@tech{标记}依次是 0、1、2……Typed Racket 的省略号做不到逐支编号，也写不出零支的 @racket[(∐)]。}
+@margin-note{这一行是记法，意思照正文读：省略号表示后面还有几支，@tech{标记}依次是 0、1、2……Typed Racket 的省略号做不到逐支编号，也写不出零支的 @racket[(⊎)]。}
 
-第 @math{i} 支的值配上@tech{标记} @math{i}。一支也没有的 @racket[(∐)]，就是 @racket[(∪)]，也就是 @racket[⊥]。
+第 @math{i} 支的值配上@tech{标记} @math{i}。一支也没有的 @racket[(⊎)]，就是 @racket[(∪)]，也就是 @racket[⊥]。
 
 我们把这个操作符叫做 @racket[cc]（@racket[current-continuation] 的缩写）：
 
 @examples[#:eval ev #:no-result
-(: cc (∀ (p) (→ (∐ p (→ p ⊥)))))
+(: cc (∀ (p) (→ (⊎ p (→ p ⊥)))))
 (define (cc)
   (define first? #t)
   (define u undefined)
@@ -221,10 +221,10 @@ C 的@tech{标签}钉死在代码里。要是能把它拔下来，拿在手里�
 
 最后以 @racket[cc] 为原语，写回@tech{标签}。@racket[(cc)] 第一次交出的，是配着 @racket[1] 的@tech{延续}，记作 @racket[l]。把它当作@tech{标签}，跳回来靠的是 @racket[(goto l)]，也就是 @racket[(l l)]：@racket[l] 带回来的正是它自己。于是 @racket[(cc)] 第二次交出的，是配着 @racket[0] 的 @racket[l]。两支装的是同一个@tech{标签}，@tech{标记}没有什么要分辨的，丢掉就是。@racket[untag] 把@tech{标记}丢掉，回到普通的并集：
 
-@margin-note{从并集回不到带@tech{标记}的联合。同一个元素出现在几支里，配上不同的@tech{标记}，在 @racket[∐] 里就有几个，@racket[untag] 以后就成了一个，再也说不清它来自哪一支：@racket[∐] 比 @racket[∪] 多记着来源。}
+@margin-note{从并集回不到带@tech{标记}的联合。同一个元素出现在几支里，配上不同的@tech{标记}，在 @racket[⊎] 里就有几个，@racket[untag] 以后就成了一个，再也说不清它来自哪一支：@racket[⊎] 比 @racket[∪] 多记着来源。}
 
 @examples[#:eval ev2 #:no-result
-(: untag (∀ (p ...) (→ (∐ p ...) (∪ p ...))))
+(: untag (∀ (p ...) (→ (⊎ p ...) (∪ p ...))))
 (define untag car)]
 
 @racket[untag] 接在 @racket[(cc)] 后面，也就在 @racket[(cc)] 捕获的@tech{延续}里，两次交出都要经过它：
@@ -245,7 +245,7 @@ C 的@tech{标签}钉死在代码里。要是能把它拔下来，拿在手里�
          @elem{高阶回调 (@racket[call/cc])})
    (list @elem{@bold{涉及的类型}}
          @elem{只有 @racket[Label]}
-         @elem{带@tech{标记}的联合 @math{p ∐ (p → ⊥)}}
+         @elem{带@tech{标记}的联合 @math{p ⊎ (p → ⊥)}}
          @elem{高阶：@math{((p → ⊥) → p) → p}})   (list @elem{@bold{使用者需要可变状态？}}
          @elem{是：要在跳转间带值，就得用 @racket[set!]}
          @elem{否}
