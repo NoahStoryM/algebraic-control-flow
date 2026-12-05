@@ -126,16 +126,16 @@
 等实数的@tech{延续}对应假，可 @racket[(cc)] 是一个合法的表达式，写得出来，它的类型就该是真的。倒回一步，看看 @racket[cc] 的类型。有了 @math{¬}，它可以写成：
 
 @racketblock[
-(: cc (∀ (p) (→ (∐ p (¬ p)))))]
+(: cc (∀ (p) (→ (⊎ p (¬ p)))))]
 
-@racket[(cc)] 交出的不是只有 @math{¬p}，而是 @math{p ∐ ¬p}。@math{∐} 看上去像「或」，也就是@defterm[#:en "disjunction"]{析取}
-@defsym["p ∨ q" "析取；不相交的联合 p ∐ q"]@math{∨}。照这个样子，@math{p ∐ ¬p} 说的是「@math{p} 成立，或者 @math{p} 不成立」，这正是逻辑里的@defterm[#:en "law of excluded middle"]{排中律}。
+@racket[(cc)] 交出的不是只有 @math{¬p}，而是 @math{p ⊎ ¬p}。@math{⊎} 看上去像「或」，也就是@defterm[#:en "disjunction"]{析取}
+@defsym["p ∨ q" "析取；不相交的联合 p ⊎ q"]@math{∨}。照这个样子，@math{p ⊎ ¬p} 说的是「@math{p} 成立，或者 @math{p} 不成立」，这正是逻辑里的@defterm[#:en "law of excluded middle"]{排中律}。
 
 @margin-note{两支分得开的联合，叫@defterm[#:en "disjoint union"]{不相交的联合}。打@tech{标记}是做到这一点的一种办法，其它办法见@xref["01:appendix"]{附录}。}
 
-这回也检验一下。引入「@math{p} 或 @math{q}」有两种办法：由 @math{p} 的证明得到 @math{p} 或 @math{q}，或者由 @math{q} 的证明得到 @math{p} 或 @math{q}；两种办法都记明引入的是哪一支。这对应两种带@tech{标记}的构造：手里有一个 @math{p} 类型的 @racket[a]，@racket[(cons a 0)] 就是一个 @math{p ∐ q}；有一个 @math{q} 类型的 @racket[b]，@racket[(cons b 1)] 也是，@tech{标记}记着给的是哪一支。反过来，使用「@math{p} 或 @math{q}」要分情况：在 @math{p} 的假设下推得出 @math{r}，在 @math{q} 的假设下也推得出 @math{r}，就能从 @math{p} 或 @math{q} 推出 @math{r}。@racket[match] 正是这样分两支的，@racket[mul] 和 @racket[call/cc] 里的 @racket[match]，两支交出的是同一种类型的结果。@math{∐} 对上了析取。
+这回也检验一下。引入「@math{p} 或 @math{q}」有两种办法：由 @math{p} 的证明得到 @math{p} 或 @math{q}，或者由 @math{q} 的证明得到 @math{p} 或 @math{q}；两种办法都记明引入的是哪一支。这对应两种带@tech{标记}的构造：手里有一个 @math{p} 类型的 @racket[a]，@racket[(cons a 0)] 就是一个 @math{p ⊎ q}；有一个 @math{q} 类型的 @racket[b]，@racket[(cons b 1)] 也是，@tech{标记}记着给的是哪一支。反过来，使用「@math{p} 或 @math{q}」要分情况：在 @math{p} 的假设下推得出 @math{r}，在 @math{q} 的假设下也推得出 @math{r}，就能从 @math{p} 或 @math{q} 推出 @math{r}。@racket[match] 正是这样分两支的，@racket[mul] 和 @racket[call/cc] 里的 @racket[match]，两支交出的是同一种类型的结果。@math{⊎} 对上了析取。
 
-单位元也对得上。一支也没有的 @racket[(∐)] 就是 @racket[⊥]。@math{p ∐ ⊥} 里，@math{⊥} 那一支没有元素，拿到的总是 @math{p} 那一支，去掉@tech{标记}就是一个 @math{p}；一个 @math{p} 配上@tech{标记}，也就成了 @math{p ∐ ⊥}。两边来回能换，@math{⊥ ∐ p} 也一样。逻辑里，假正是析取的单位元，
+单位元也对得上。一支也没有的 @racket[(⊎)] 就是 @racket[⊥]。@math{p ⊎ ⊥} 里，@math{⊥} 那一支没有元素，拿到的总是 @math{p} 那一支，去掉@tech{标记}就是一个 @math{p}；一个 @math{p} 配上@tech{标记}，也就成了 @math{p ⊎ ⊥}。两边来回能换，@math{⊥ ⊎ p} 也一样。逻辑里，假正是析取的单位元，
 @defsym["p ⇔ q" "互推：p 推出 q，q 也推出 p"]@math{⇔} 读作互推：
 
 @mm{p ⇔ p ∨ ⊥ ⇔ ⊥ ∨ p}
@@ -147,7 +147,7 @@
   [(cons r 0) r]
   [(cons k 1) (k 5)])]
 
-拿 @racket[k] 去「反驳」@racket[5]，并没有得到 @racket[⊥]：程序回到 @racket[(cc)]，改交出 @racket[5]。@racket[call/cc] 把这个分支挪进了操作符内部，它的类型里也就没有 @math{∐}，只用 @math{→} 和 @math{⊥} 就写得下。
+拿 @racket[k] 去「反驳」@racket[5]，并没有得到 @racket[⊥]：程序回到 @racket[(cc)]，改交出 @racket[5]。@racket[call/cc] 把这个分支挪进了操作符内部，它的类型里也就没有 @math{⊎}，只用 @math{→} 和 @math{⊥} 就写得下。
 
 @racket[cc] 本身是一个不收参数的函数。逻辑里，从真
 @defsym["⊤" "真，恰好有一个元素的类型"]@math{⊤} 推出 @math{p}，和 @math{p} 本身可以互推；程序里，表达式 @racket[e] 可以包成 @racket[thunk] @racket[(λ () e)]，调用它才交出结果。所以 @racket[cc] 和 @racket[(cc)] 读出的都是@tech{排中律}。

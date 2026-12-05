@@ -35,7 +35,7 @@
 
 @mm{@ty{Label} ∨ ¬@ty{Label} = @ty{Label} ∨ @ty{Label}}
 
-@racket[(cc)] 交出的 @math{@ty{Label} ∐ @ty{Label}} 里，两支还配着@tech{标记}：每个@tech{标签} @math{l} 有 @math{(l, 0)}、@math{(l, 1)} 两份，记着自己来自哪一支。类型相同，两支并不会自己合成一支；把它们并起来的，是@xref["01:reverse-loop"]{「反过来绕一圈」}里的 @racket[untag]：
+@racket[(cc)] 交出的 @math{@ty{Label} ⊎ @ty{Label}} 里，两支还配着@tech{标记}：每个@tech{标签} @math{l} 有 @math{(l, 0)}、@math{(l, 1)} 两份，记着自己来自哪一支。类型相同，两支并不会自己合成一支；把它们并起来的，是@xref["01:reverse-loop"]{「反过来绕一圈」}里的 @racket[untag]：
 
 @racketblock[
 (define label (compose untag cc))]

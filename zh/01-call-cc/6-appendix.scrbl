@@ -91,9 +91,9 @@ control-context 库（@racketmodname[control/context]）里的 @racket[cc] 就�
 
 这是正文的做法，见@xref["01:cc"]{「从标签到延续」}。看集合最清楚：集合 @math{X = {a, b}}、@math{Y = {b, c}} 的并集里，@math{b} 说不清来自哪一边。每一边配上@tech{标记}再并起来，
 
-@mm{X ∐ Y = X × {0} ∪ Y × {1}}
+@mm{X ⊎ Y = X × {0} ∪ Y × {1}}
 
-两边就不相交了，检查@tech{标记}就是一个谓词。@racket[∐] 用 @racket[cons] 把值和@tech{标记}配成一对。反过来，正文的 @racket[untag] 丢掉@tech{标记}，是从 @math{X ∐ Y} 到 @math{X ∪ Y} 的映射，@math{(b, 0)} 和 @math{(b, 1)} 到那里成了同一个 @math{b}。@math{X ∩ Y = {}} 时，它是一一对应，用不着 @tech{标记}，这就回到了上一种。
+两边就不相交了，检查@tech{标记}就是一个谓词。@racket[⊎] 用 @racket[cons] 把值和@tech{标记}配成一对。反过来，正文的 @racket[untag] 丢掉@tech{标记}，是从 @math{X ⊎ Y} 到 @math{X ∪ Y} 的映射，@math{(b, 0)} 和 @math{(b, 1)} 到那里成了同一个 @math{b}。@math{X ∩ Y = {}} 时，它是一一对应，用不着 @tech{标记}，这就回到了上一种。
 
 @section[#:tag "01:disjoint-state"]{赋值修改变量}
 

@@ -86,8 +86,8 @@
 (module tagged typed/racket/no-check
   (require racket/undefined)
   (define-type ⊥ (∪))
-  (define-type (∐ p0 p1 ...) (∪ (Pair p0 0) (Pair p1 1) ...))
-  (: cc (∀ (p) (→ (∐ p (→ p ⊥)))))
+  (define-type (⊎ p0 p1 ...) (∪ (Pair p0 0) (Pair p1 1) ...))
+  (: cc (∀ (p) (→ (⊎ p (→ p ⊥)))))
   (define-type Label (→ Label ⊥))
   (define (goto l) (l l))
   (define (label) (call-with-current-continuation goto))
@@ -164,16 +164,16 @@
 (module tagged-neg typed/racket/no-check
   (require (only-in (submod ".." tagged) [cc tagged:cc]))
   (define-type ⊥ (∪))
-  (define-type (∐ p0 p1 ...) (∪ (Pair p0 0) (Pair p1 1) ...))
+  (define-type (⊎ p0 p1 ...) (∪ (Pair p0 0) (Pair p1 1) ...))
   (define-type (¬ p ...) (→ p ... ⊥))
-  (: cc (∀ (p) (→ (∐ p (¬ p)))))
+  (: cc (∀ (p) (→ (⊎ p (¬ p)))))
   (define cc tagged:cc)
   (provide cc))
 
 (module untag typed/racket/no-check
   (provide untag)
-  (define-type (∐ p0 p1 ...) (∪ (Pair p0 0) (Pair p1 1) ...))
-  (: untag (∀ (p ...) (→ (∐ p ...) (∪ p ...))))
+  (define-type (⊎ p0 p1 ...) (∪ (Pair p0 0) (Pair p1 1) ...))
+  (: untag (∀ (p ...) (→ (⊎ p ...) (∪ p ...))))
   (define untag car))
 
 (module wait/fc typed/racket/no-check
