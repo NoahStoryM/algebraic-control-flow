@@ -2,17 +2,11 @@
 
 @title[#:tag "05:6-append"]{把两种情形并起来}
 
-前面借来的 @racket[betweenᵒ] 和 @racket[pythᵒ] 都靠宿主函数算出值来，只能顺着输入算输出。现在手里已经有了 @racket[≡]、@racket[∧]、@racket[∨] 和 @racket[∃]。如果只用关系语言本身，不用宿主函数，能写出什么？
+@racket[append-map] 把一张张列表接成一张。接好以后，还看得出原来是在哪里接上的吗？
 
 @section[#:tag "05:equation"]{用关系写出 appendᵒ}
 
-看看这一章在 @racket[append-map] 里反复用到的列表拼接函数 @racket[append]：它只拆装空表与 @racket[cons]，却因为写成函数，只能把左边两张列表接成右边一张，答不出「哪两张列表接起来是 @racket['(1 2 3)]」。把 @racket[append] 的两种情形写成关系：
-
-@itemlist[
-@item{@racket[l] 是空的，@racket[out] 就等于 @racket[t]；}
-@item{@racket[l] 有头一个元素 @racket[a] 和剩下的 @racket[d]，@racket[out] 的头一个元素也是 @racket[a]，剩下的部分 @racket[res] 是 @racket[d] 接上 @racket[t]。}]
-
-一落笔就碰到一个新情况：第二条要写 @racket[(≡ l (cons a d))]，@tech{未知项} @racket[a] 和 @racket[d] 藏在了序对里面。前面的 @racket[Term] 是 @racket[(∪ Data Var)]，一个@tech{项}要么是完整的 @racket[Data]，要么是单个@tech{未知项}，装不下带@tech{未知项}的序对。先把 @racket[Term] 扩成允许序对内部也放@tech{项}的递归类型：
+只接两张，用 @racket[append] 就够了：
 
 @(define ev-append (make-acf-eval))
 @examples[#:eval ev-append #:hidden
@@ -60,10 +54,57 @@
     (in-amb
      (let ([s (g empty-s)])
        (list (value-of x s) ...)))))]
+@examples[#:eval ev-append #:hidden
+(define (((function->relation f) . t*) s)
+  (define-values (in* out*) (split-at-right t* 1))
+  (unify (car out*) (apply f (for/list ([t in*]) (value-of t s))) s))]
+@examples[#:eval ev-append #:label #f
+(append '()      '(1 2 3))
+(append '(1)     '(2 3))
+(append '(1 2)   '(3))
+(append '(1 2 3) '())]
+
+四次调用，结果一模一样。原来在哪里接上的，看不出来了。可要是问，哪两张列表接起来会得到 @racket['(1 2 3)]？
+
+@examples[#:eval ev-append #:label #f
+(eval:error (run* (x y) ((function->relation append) x y '(1 2 3))))]
+
+@racket[append] 还没用上，@racket[value-of] 就来问我们 @racket[x] 的值了。可我们来问的，正是 @racket[x] 和 @racket[y] 的值。
+
+把四次调用各自的两个参数，连同交出的结果，写成一张三列的@tech{表}：
+
+@racketblock[
+'((()      (1 2 3) (1 2 3))
+  ((1)     (2 3)   (1 2 3))
+  ((1 2)   (3)     (1 2 3))
+  ((1 2 3) ()      (1 2 3)))]
+
+第一行，左边一张列表是空的，右边那张原样出现在第三列。往下三行，每行都有两个 @racket[1]，一个在第一列的开头，一个在第三列的开头。把这两个 @racket[1] 一起抹掉：
+
+@racketblock[
+'((()    (2 3) (2 3))
+  ((2)   (3)   (2 3))
+  ((2 3) ()    (2 3)))]
+
+恰好是 @racket['(2 3)] 的全部拆法。反过来，@racket['(2 3)] 随便怎么拆，往第一列和第三列的开头各添一个 @racket[1]，就得到了 @racket['(1 2 3)] 的一种拆法。只有最上面那一行没法这样得到，它的第一列是空的。
+
+把三列叫作 @racket[l]、@racket[t]、@racket[out]。第一行的样子已经写得出了：
+
+@racketblock[
+(∧ (≡ l '()) (≡ t out))]
+
+换一张列表，开头未必是 @racket[1]。可只要第一列不空，第一列和第三列就得以同一个元素开头。用同一个@tech{未知项} @racket[a]：
+
+@racketblock[
+(≡ l (cons a d))
+(≡ out (cons a res))]
+
+@racket[d] 与 @racket[res] 是抹去 @racket[a] 以后剩下的两张列表。可 @racket[(cons a d)] 是个什么样的@tech{项}？它自己是个序对，算不上 @racket[Var]，里面却装着两个@tech{未知项}，也算不上 @racket[Data]。原来的 @racket[(∪ Data Var)] 把这两种情形分得太开了。让序对的两半也各自是一个@tech{项}：
+
 @examples[#:eval ev-append #:no-result
 (define-type Term (∪ Literal Var (Pair Term Term)))]
 
-拿上一节的 @racket[unify] 试着把 @racket['(1 2)] 和 @racket[(cons a d)] @tech{合一}：
+@racket[l] 要是 @racket['(1 2)]，头一条等式应该告诉我们，@racket[a] 是 @racket[1]，@racket[d] 是 @racket['(2)]。试一试：
 
 @examples[#:eval ev-append #:label #f
 (define a (var 'a))
@@ -71,7 +112,12 @@
 (define d (var 'd))
 (in-amb (unify '(1 2) (cons a d) empty-s))]
 
-一张@tech{代换}也没有。两边最外层都是序对，既不是@tech{未知项}，用 @racket[equal?] 比也不相等，直接落进了失败分支。给 @racket[unify] 补上序对分支，两边都是序对时先@tech{合一} @racket[car]，再用得到的@tech{代换}去@tech{合一} @racket[cdr]：
+连一张@tech{代换}也没有。@racket[unify] 看见两个序对，两边都不是@tech{未知项}，就交给 @racket[equal?]。@racket[1] 和 @racket[a] 当然不相等。可要是把这两样单独交给 @racket[unify] 呢？
+
+@examples[#:eval ev-append #:label #f
+(in-amb (unify 1 a empty-s))]
+
+这一来就有了 @racket[a] 的值。两个序对要相等，两个 @racket[car] 得相等，两个 @racket[cdr] 也得相等。先拿两个 @racket[car] 去@tech{合一}，得到的@tech{代换}交给两个 @racket[cdr] 接着用。两处要是碰巧用到同一个 @racket[a]，后一次就知道前一次给它定了什么值：
 
 @examples[#:eval ev-append #:no-result
 (: unify (→ Term Term Substitution Substitution))
@@ -86,15 +132,16 @@
       [(equal? u v) s]
       [else (amb)])))]
 
-再试一次，顺带拿两张各缺一个元素的列表试一试：
+再试一次。这回把空位也换几个地方：
 
 @examples[#:eval ev-append #:label #f
 (in-amb (unify '(1 2) (cons a d) empty-s))
-(in-amb (unify (list a 2) (list 1 b) empty-s))]
+(in-amb (unify (list a 2) (list 1 b) empty-s))
+(in-amb (unify (list a a) '(1 2) empty-s))]
 
-第二例里两张列表逐个去对，@racket[a] 对上 1，@racket[b] 对上 2：两边都从对面得到了自己缺的那个值。把它和前面用过的 @racket[match-λ] 对照：那里用一个带空位的模式去匹配给定的值；这里两边都能留空位，任一边遇到还没绑定的@tech{未知项}，都用 @racket[ext-s] 把它和对面那一项记成等式，相当于双向的模式匹配。
+第一例像 @racket[match-λ]，给一个值，拿一个模式去配。第二例里，哪边是模式，哪边是值？@racket[1] 由右边交给左边，@racket[2] 由左边交给右边。@tech{合一}像是双向的模式匹配。第三例的两个空位各自都配得上，合在一起却配不上，头一个 @racket[a] 已经替第二个选了 @racket[1]。
 
-现在把 @racket[append] 的两种情形用 @racket[∨] 并起来，每种情形里的几条等式用 @racket[∧] 连起来，中间用到的@tech{未知项} @racket[a]、@racket[d]、@racket[res] 用 @racket[∃] 造出，就得到三个位置的@tech{关系} @racket[appendᵒ]：
+现在，抹去两个表头以后，三列依次是 @racket[d]、@racket[t]、@racket[res]。要在这三列之间写下的，正是我们正在写的那个@tech{关系}。叫它 @racket[appendᵒ]，最后一行就有了着落：
 
 @examples[#:eval ev-append #:no-result
 (define (appendᵒ l t out)
@@ -104,14 +151,18 @@
           (≡ out (cons a res))
           (appendᵒ d t res)))))]
 
-@racket[appendᵒ] 在第二支里调用自己。@racket[∧] 与 @racket[∨] 都是普通函数，如果一上来就求值里面的递归，构造@tech{目标}时就会停不下来；这里靠 @racket[∃] 展开出的 @racket[(λ (s) ...)] 把递归调用包住，等到收到@tech{代换}才运行。正向的例子每层消耗左表的一个 @racket[cons]，反向的例子每层消耗结果表的一个 @racket[cons]，列表有限，递归就会停下。
+两个分支由 @racket[∨] 并起来。第二支的三个@tech{未知项}只在这一支里用，写在 @racket[∃] 后面。这里的 @racket[∃] 还帮了一个忙。@racket[∨] 是个普通函数，两支都要先算出来才能交给它。要是算第二支就得调用 @racket[appendᵒ]，为了这次调用又得算出它的第二支，连一个@tech{目标}也造不完。展开 @racket[∃]，交给 @racket[∨] 的是一个 @racket[(λ (s) ...)]，递归调用还在 @racket[λ] 里面，等这一支收到@tech{代换}才做。
 
-正着问一下：
+先拿它当 @racket[append] 用，试试表里的第三行：
 
 @examples[#:eval ev-append #:label #f
 (run* (z) (appendᵒ '(1 2) '(3) z))]
 
-@racket[z] 最外层已经是一个序对，可里面装的仍是求解途中造出的@tech{未知项} @racket[a] 与 @racket[res]：上一节的 @racket[value-of] 只查最外层，进不到序对里面。@racket[Term] 扩成递归类型后，@racket[value-of] 也要跟着往序对里面读；走到头还剩@tech{未知项}才报错，这样交出的仍然是完整的 @racket[Data]：
+@racket[1] 到哪里去了？
+
+@racket[(≡ l (cons a d))] 已经把 @racket[a] 和 @racket[1] 记在了一起。紧接着，@racket[(≡ out (cons a res))] 又把 @racket[z] 和 @racket[(cons a res)] 记在了一起。顺着 @racket[z] 查，查到序对，@racket[walk] 就停了。要看见 @racket[1]，还得拿起序对里的 @racket[a] 再查一次。另一半 @racket[res] 查出来又是个序对。
+
+@racket[value-of] 也得进到序对里面去：
 
 @examples[#:eval ev-append #:no-result
 (: value-of (→ Term Substitution Data))
@@ -122,28 +173,42 @@
       [(pair? t) (cons (value-of (car t) s) (value-of (cdr t) s))]
       [else t])))]
 
-再正着问，就和 @racket[append] 一样了：
+这次再问：
 
 @examples[#:eval ev-append #:label #f
 (run* (z) (appendᵒ '(1 2) '(3) z))]
 
-反过来，给出接好的那一张，问前两个位置：
+把这一行的前两列遮住，只给第三列。开头没问成的那一句，现在可以问了：
 
 @examples[#:eval ev-append #:label #f
 (run* (x y) (appendᵒ x y '(1 2 3)))]
 
-四种拆法都找到了。定义 @racket[appendᵒ] 的时候，没有哪一行写过「拆」：每一行都是等式，没有哪个位置是输入，哪个是输出。这是@tech{关系}不分输入输出的样子。
+四行都在。再看那两个 @racket[1]。正着问，@racket[l] 的表头替 @racket[a] 定下了 @racket[1]，@racket[out] 从 @racket[a] 那里读到它。倒着问，第一条等式只给 @racket[l] 安了个还不知道是什么的表头，到了第二条等式，才由 @racket[out] 替它定下 @racket[1]。两条等式的先后没换，@racket[1] 走的方向却倒过来了。
+
+每多走一次第二支，第一列就多得一个元素，两张列表相接的地方就往右挪一格。走到 @racket[out] 是空表时，第二条等式再也配不上了。正着问，拦住这一支的是 @racket[l]，倒着问，拦住它的是 @racket[out]。
 
 @section[#:tag "05:reify"]{未定下来的答案}
 
-如果只给左边这一张 @racket['(1)]，另外两个位置能看出什么？用现在的 @racket[run*] 问一下：
+再取表里的第二行。这回只留下第一列：
 
 @examples[#:eval ev-append #:label #f
 (eval:error (run* (x y) (appendᵒ '(1) x y)))]
 
-程序又停在了 @racket[value-of] 那里。不同于 @racket[⊥] 一张@tech{代换}也没交出来的失败，这次这一支已经走通了：我们已经有了一张@tech{代换}，知道 @racket[y] 必须等于 @racket[(cons 1 x)]，只是 @racket[x] 仍然可以取不同的值。一开始的@tech{谓词}要等一行填好才检查；现在我们虽还没把 @racket[x] 填定，却已经知道 @racket[y] 的尾部就是 @racket[x]，这样的答案也应该读得出来。
+又是 @racket[value-of]。这回它要的是 @racket[res] 的值。我们只问了 @racket[x] 和 @racket[y]，怎么问到 @racket[appendᵒ] 里面去了？
 
-之前的 @racket[walk] 顺着@tech{代换}走到头时，遇到未绑定的@tech{未知项}本来就已经原样交回、不再报错；只是序对内部还可能藏着@tech{未知项}。再写一层 @racket[walk*]，顺着@tech{代换}递归展开每个序对，保留还自由的@tech{未知项}：
+@racket[l] 是 @racket['(1)]，去掉表头就空了。递归调用是 @racket[(appendᵒ '() x res)]，走第一支，留下 @racket[(≡ x res)]。顺着 @racket[x] 找过去，果然是 @racket[res]。
+
+开头那一次，@racket[append] 等着用 @racket[x]，还没来得及算。这一次，@racket[appendᵒ] 走到哪儿了？
+
+把 @racket[x] 的值给它，不过把这条等式写在 @racket[appendᵒ] @emph{后面}：
+
+@examples[#:eval ev-append #:label #f
+(run* (x y) (∧ (appendᵒ '(1) x y) (≡ x '(2 3))))
+(run* (x y) (∧ (appendᵒ '(1) x y) (≡ x '())))]
+
+要是 @racket[appendᵒ] 没有交出@tech{代换}，后面这条等式根本轮不到运行。两次都是走到这条等式才给 @racket[x] 定了值，添上的等式里只字未提 @racket[y]，@racket[y] 却跟着变了。原来在 @racket[x] 还没有值的时候，关于 @racket[y]，已经有件事定下来了。
+
+去掉后来添的等式。读答案时，顺着@tech{代换}能查多远就查多远，查到还自由的@tech{未知项}，就留在那里。@racket[walk] 本来就这样做，只差进到序对里面去：
 
 @examples[#:eval ev-append #:no-result
 (: walk* (→ Term Substitution Term))
@@ -151,13 +216,27 @@
   (let ([t (walk t s)])
     (if (pair? t) (cons (walk* (car t) s) (walk* (cdr t) s)) t)))]
 
-用 @racket[walk*] 读出刚才那条走通的@tech{代换}：
+把 @racket[x] 和 @racket[y] 放在一起读：
 
 @examples[#:eval ev-append #:label #f
 (let ([x (var 'x)] [y (var 'y)])
   (in-amb (walk* (list x y) ((appendᵒ '(1) x y) empty-s))))]
 
-只走通了一条支路，交出的一行却代表了无穷多组具体取值：只要第二个位置是在第一个位置前面加上 1，任何值都成立。不过顺着 @racket[walk*] 往下看，立刻会碰到两个问题。第一个是循环：@racket[walk*] 会顺着@tech{代换}一直往序对里面展开，要是表里记进一条循环等式，比如 @racket[(≡ x (cons 1 x))]，展开 @racket[x] 时就会停不下来。避免循环的办法是在 @racket[ext-s] 添记录前先查一遍 @racket[x] 有没有已经出现在 @racket[t] 里，有就放弃当前支路：
+两处印出来的都是 @racket[(var 'res)]。第二列的表尾就是第一列。把第一列填成 @racket['(2 3)]，第二列就是 @racket['(1 2 3)]。填成 @racket['()]，第二列就是 @racket['(1)]。刚才两次运行得到的两行，在这里占了同一行。
+
+要是两列填成一样的呢？
+
+@racketblock[
+(∧ (appendᵒ '(1) x y) (≡ x y))]
+
+在一张有限的列表前面添上一个 @racket[1]，长度就多了一，没有这样的列表。可把 @racket[y] 换成 @racket[(cons 1 x)]，最后一条等式就成了：
+
+@racketblock[
+(≡ x (cons 1 x))]
+
+@racket[unify] 见左边的 @racket[x] 还自由，会把这条等式记进@tech{代换}。再用 @racket[walk*] 读 @racket[x]，读出一个 @racket[1]，表尾又是 @racket[x]。再读，又是一个 @racket[1]。光是读这一行就读不完。
+
+@racket[x] 不能是自己的表尾，也不能藏在自己的表头里。我们要的是有限的@tech{项}。把 @racket[x] 和 @racket[t] 记在一起以前，得查查 @racket[t] 里面有没有 @racket[x]。哪怕 @racket[t] 里写的是另一个名字，顺着已有的@tech{代换}查下去，也可能找到 @racket[x]：
 
 @examples[#:eval ev-append #:no-result
 (: occurs? (→ Var Term Substitution Boolean))
@@ -173,15 +252,26 @@
   (when (occurs? x t s) (amb))
   (cons (cons x t) s))]
 
-试一下循环等式，这条支路在添进@tech{代换}前就被拦住了：
+再问一次。把两列写成同一个名字，连最后那条等式也省了：
 
 @examples[#:eval ev-append #:label #f
 (let ([x (var 'x)])
-  (in-amb ((≡ x (cons 1 x)) empty-s)))]
+  (in-amb ((≡ x (cons 1 x)) empty-s)))
+(run* (x) (appendᵒ '(1) x x))]
 
-第二个问题是读出来的样子。刚才 @racket[walk*] 交出的结果里直接露出了内部的 @racket[var] 结构体；要是两个不同的自由@tech{未知项}恰好都叫 @racket['x]，印出来还会一模一样。把自由@tech{未知项}按出现顺序统一换成 @tt{_.0}、@tt{_.1}，既不泄露内部身份，又能保住同一个@tech{未知项}在不同位置上的共享关系。
+这回一行也没有。
 
-先给@tech{代换}添一个数记录条数的 @racket[size-s]，用来生成下一个编号；再用同一套@tech{代换}机制写 @racket[reify-s]，把每个还没见过的自由@tech{未知项}依次记成 @tt{_.0}、@tt{_.1}。@racket[(reify v)] 收下要读出的整行项 @racket[v]，先用 @racket[walk*] 展开，再用 @racket[reify-s] 建一张重命名的@tech{代换}，最后再做一次 @racket[walk*] 替换掉：
+回到那条有答案的支路。说「第二列的表尾就是第一列」，凭的是两处的 @racket[x] 是同一个@tech{未知项}。光凭印出来的名字，看得出这一点吗？
+
+@examples[#:eval ev-append #:label #f
+(list a a)
+(list a (var 'a))]
+
+两行印出来一样。要是把空位填上，头一行只能填两个相同的值，第二行却可以填两个不同的值。
+
+不妨重新起名。读到的头一个@tech{未知项}叫 @tt{_.0}，下一个新见到的叫 @tt{_.1}。再遇到已经起过名字的，查出旧名字来用。
+
+这张记着谁叫什么的表，键是@tech{未知项}，值是符号，正好又是一张@tech{代换}。起名字用 @racket[ext-s]，查名字用 @racket[walk]，连下一个名字该编几号，数数表里有几条记录就知道了：
 
 @examples[#:eval ev-append #:no-result
 (: size-s (→ Substitution Natural))
@@ -205,18 +295,29 @@
          [r (reify-s v empty-s)])
     (walk* v r)))]
 
-把整行一起交出去看结果：
+@racket[reify] 里两次用到 @racket[walk*]。头一次拿着求解得来的 @racket[s]，把能填的空位都填上。第二次拿着刚编好的 @racket[r]，把余下的空位换成名字。刚才那两行，终于分得清了：
+
+@examples[#:eval ev-append #:label #f
+((reify (list a a)) empty-s)
+((reify (list a (var 'a))) empty-s)]
+
+两列要是分开编号，每一列的头一个都叫 @tt{_.0}，又分不清了。把要求的几列合成一行，交给同一个 @racket[reify]：
+
 @examples[#:eval ev-append #:label #f
 (let ([x (var 'x)] [y (var 'y)])
   (in-amb ((reify (list x y)) ((appendᵒ '(1) x y) empty-s))))
 (let ([x (var 'x)] [y (var 'y)])
   (in-amb ((reify (list x y)) ((≡ x y) empty-s))))]
 
-第一行交出的 @tt{'((_.0 (1 . _.0)))}，表示只要第二个位置是在第一个位置前面加上 @racket[1]，任何值都成立；第二行交出的 @tt{'((_.0 _.0))}，正是两个自由却必须相等的位置。宿主包装里的 @racket[value-of] 仍负责读出函数与@tech{谓词}必须拿到的具体实参，出口处读答案的工作则可以完全交给 @racket[reify]。
+第一行里，@tt{_.0} 在点的右边又出现了一次。第二行里，两个 @tt{_.0} 并排站着。@racket[(≡ x y)] 说的本来就只有这一件事，两个位置填什么都行，得填一样的。
+
+@racket[value-of] 还要留给 @racket[function->relation]。要真去调用 @racket[append]，确实得先拿到它的两个实参。至于我们问的两个位置，只知道它们相等，也已经是一个答案。
 
 @section[#:tag "05:minikanren"]{语法糖与内核}
 
-写 @racket[appendᵒ] 时，@racket[∃] 和 @racket[∨] 的每一支里面都套了一层 @racket[∧]；最外层的查询也常常同时接上几条条件。把自动@tech{合取}分别包进 @racket[fresh] 和 @racket[condᵉ]（上标 ᵉ 取自 @italic{every}，表示每条支路都会走到），再把 @racket[reify] 读出、自动@tech{合取}以及「最多取前 @racket[n] 组答案」的限制收进 @racket[run]：第一个参数写个数，写 @racket[#f] 表示全部。两个零元@tech{目标} @racket[⊤] 与 @racket[⊥] 也各自起上常用的名字 @racket[succeed] 和 @racket[fail]：
+每问一次，都要造出@tech{未知项}，拿空的@tech{代换}去运行@tech{目标}，再把同一行的几个@tech{未知项}放进一张列表。原来的 @racket[run*] 已经替我们做了这些事里的大半。把读答案的那一步换成 @racket[reify]，几条条件并排写就算@tech{合取}，再给它添一个参数，写明要几行。要全部就写 @racket[#f]。
+
+@racket[appendᵒ] 里也有两处 @racket[∧] 可以省。@racket[∃] 造出几个@tech{未知项}，跟在后面的条件要一起成立。@racket[∨] 分成几支，每一支里的条件也要一起成立。把 @racket[∧] 包进去，前一种写作 @racket[fresh]，后一种写作 @racket[condᵉ]。
 
 @margin-note{本章的 @racket[in-amb] 会先收齐有限搜索的全部答案，@racket[run] 再取前 @racket[n] 行；在@xref["05:appendix"]{附录}的完整库里，@racket[run*] 定义为 @racket[(run #f (x ...) g ...)]。}
 
@@ -239,7 +340,7 @@
 (define succeed ⊤)
 (define fail ⊥)]
 
-用 @racket[condᵉ] 和 @racket[fresh] 重写 @racket[appendᵒ]，再拿 @racket[run] 试跑取前两组、取全部拆法，以及刚才未定下来的查询：
+@racket[cond] 找到一支就停，@racket[condᵉ] 的上标 ᵉ 取自 @italic{every}，每一支都要试。把 @racket[appendᵒ] 改用这套写法：
 
 @examples[#:eval ev-append #:label #f
 (define (appendᵒ l t out)
@@ -254,10 +355,27 @@
 (run #f (x y) (appendᵒ x y '(1 2 3)))
 (run #f (x y) (appendᵒ '(1) x y))]
 
-回头看这门语言里的三种运算与它们的@tech{单位}：在@tech{代换}层，@tech{合取} @racket[∧] 的@tech{单位}是 @racket[⊤]，@tech{析取} @racket[∨] 的@tech{单位}是 @racket[⊥]；在@tech{关系}层，@tech{二元关系}复合 @racket[∘ᵒ] 的@tech{单位}是@tech{合一} @racket[≡]。@racket[⊤] 总是把@tech{代换}原样交回，@racket[≡] 则会按需要往@tech{代换}里添等式。
+开头用四对参数问了四次 @racket[append]，得到同一个结果。现在拿这一个结果问一次 @racket[appendᵒ]，四对参数都找回来了。
 
-为了把@tech{关系}直接写下来，我们一步步添上了 @racket[≡]、@racket[∧]、@racket[∨]、@racket[∃] 与两个@tech{单位} @racket[⊤]、@racket[⊥]，再包上 @racket[run]、@racket[fresh]、@racket[condᵉ]、@racket[succeed]、@racket[fail] 这层表面语法。整个实现不到一百行，这正是@defterm[#:en "logic programming"]{逻辑式编程}的一支，@defterm[#:en "relational programming"]{关系式编程}语言 miniKanren 的极小内核，底层对应的那几个原语就是 microKanren。
+最后一次查询只得了一行。要是把 @tt{_.0} 依次填成空表、一个元素的列表、两个元素的列表，光是长度就有无穷多种。我们说这一章只做有限的搜索，这里走通了多少条时间线？
+
+@racket[l] 是 @racket['(1)]，只能走第二支。去掉 @racket[1]，@racket[l] 是空表，只能走第一支。走通的时间线只有一条。从头到尾，没有一次 @racket[amb] 要在那无穷多张列表中挑一张。
+
+@xref["05:search"]{「遍历搜索」}里，三条边都取到了值，才轮到 @racket[pyth?] 来检查。这里，@racket[x] 还没取值，我们已经可以把这一行交出去了。
+
+这样写程序，叫作@defterm[#:en "relational programming"]{关系式编程}，是@defterm[#:en "logic programming"]{逻辑式编程}的一支。我们为此写出的这几十行程序，已经是一个极小的 miniKanren 实现。
 
 @margin-note{和常见的流式实现相比，这里的@tech{未知项}按身份区分而不编号，搜索按深度优先一次性收齐，交出答案的顺序因此可能不同。}
 
-在那里，@tech{未知项}叫@defterm[#:en "logic variable"]{逻辑变量}，底层的六个记号常写作 @racket[==]、@racket[conj]、@racket[disj]、@racket[fresh]、@racket[succeed]、@racket[fail]。常见的实现用流来@tech{回溯}，@tech{目标}交出一串@tech{代换}，@tech{合取}与@tech{析取}都要自己写出怎样接、怎样并。这里用 @racket[amb] @tech{回溯}，@racket[∧] 就是 ℬ 的复合，@racket[∨] 就是 @racket[amb]，这两样都是现成的；剩下要写的，主要是@tech{合一}。
+在 miniKanren 里，@tech{未知项}叫作@defterm[#:en "logic variable"]{逻辑变量}。剥去 @racket[run]、@racket[fresh] 和 @racket[condᵉ] 这层写法，底下的 @racket[≡]、@racket[∧]、@racket[∨]、@racket[∃]、@racket[⊤] 和 @racket[⊥]，就是 microKanren 那个小内核的几样东西。在 miniKanren 里常写作 @racket[==]、@racket[conj]、@racket[disj]、@racket[fresh]、@racket[succeed] 和 @racket[fail]。
+
+@racket[∧] 与 @racket[∨] 各有一个@tech{单位}，@racket[∧] 靠的是总能走通的 @racket[succeed]，@racket[∨] 靠的是总也走不通的 @racket[fail]。@tech{二元关系}的复合 @racket[∘ᵒ] 也有一个@tech{单位}，就是刚才把两列填成一样的 @racket[≡]。@racket[succeed] 把收到的@tech{代换}原样交回，@racket[≡] 却可能添上一条等式。
+
+常见的实现里，一个@tech{目标}交出一串@tech{代换}，用流把它们接起来、并起来。倒着问 @racket[(appendᵒ x y '(1 2 3))]，@racket[condᵉ] 的两支都能交出@tech{代换}。头一支已经交出了一种拆法，谁还记得要去试第二支？
+
+展开 @racket[condᵉ] 是 @racket[∨]，展开 @racket[∨]，又见到了 @racket[list->amb]。一支里的几步由 @racket[∧] 接起来，用的是 ℬ 里的复合。@racket[list->amb] 用 @racket[for/amb] 从两支里选一支。再往下找，@racket[choose] 里还有这么一行：
+
+@racketblock[
+(shift k (append-map k p*))]
+
+@racket[k] 拿到头一个备选，交出一张只有一行的列表。拿到第二个，交出其余三行。我们问的是一张列表怎样拆成两张。把两张答案列表接成一张的，还是开头那个 @racket[append-map]。
